@@ -43,14 +43,17 @@ export default function FormularDestinatie({ onAdd, seTrimite }) {
       return
     }
 
-    await onAdd({
+    const reusit = await onAdd({
       oras: valori.oras.trim(),
       tara: valori.tara.trim(),
       zile: Number(valori.zile),
       vizitat: false,
     })
 
-    setValori({ oras: '', tara: '', zile: '' })
+    // Lab 6: daca serverul refuza (de ex. 401), campurile raman completate
+    if (reusit !== false) {
+      setValori({ oras: '', tara: '', zile: '' })
+    }
   }
 
   return (

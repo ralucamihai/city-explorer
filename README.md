@@ -1,7 +1,7 @@
 # City Explorer
 
 A small travel-guide website presenting tourist destinations: cities, countries, recommended stay length, and a trip-planning form.
-Built for the Tehnologii Web course (FIIR, UPB, 2026-2027). It started as a static HTML/CSS page (Lab 1) and is now moving to a Vite + React app, with the data logic written in plain JavaScript (Lab 2).
+Built for the Tehnologii Web course (FIIR, UPB, 2026-2027). It started as a static HTML/CSS page (Lab 1), became a Vite + React app (Labs 2-4), got its own backend with Express and MariaDB (Lab 5) and accounts with JWT (Lab 6).
 
 **Author:** Mihai Raluca-Mihaela
 
@@ -28,20 +28,26 @@ Sample data used in Lab 2 (`app/src/data/destinatii.js`):
 
 ```
 city-explorer/
-├── index.html           Lab 1: static page (header, destinations, form, tips, footer)
-├── css/
-│   └── style.css        Lab 1: tropical theme, Flexbox header, Grid cards
-├── app/                 Lab 2: Vite + React app
-│   ├── index.html
-│   ├── package.json
-│   └── src/
-│       ├── main.jsx             imports, calls and console output (L2 prefix)
-│       ├── App.jsx              page structure
-│       ├── index.css            tropical theme carried over from Lab 1
-│       ├── data/destinatii.js   the list of destinations
-│       ├── utils/destinatii.js  processing functions
-│       └── api/orase.js         fetch requests
-└── ai-log/              AI usage log, one file per lab
+├── index.html, css/       Lab 1: static page
+├── ai-log/                AI usage log, one file per lab
+└── app/                   Vite + React interface (Labs 2-6)
+    ├── db.json            json-server data (Lab 4)
+    ├── genereaza.js       2000 destinations for Lab 4, ex. 5
+    ├── src/
+    │   ├── App.jsx                session, state, layout
+    │   ├── sesiune.js             session in localStorage (Lab 6)
+    │   ├── api/                   destinatii.js, statistici.js, auth.js, orase.js
+    │   ├── components/            card, list, form, search, summary, statistics,
+    │   │                          login screen, account bar
+    │   ├── data/, utils/
+    └── server/            Express backend (Labs 5-6), own package.json
+        ├── docker-compose.yml     MariaDB 11 in container mariadb-tw
+        ├── schema.sql             tables orase, destinatii, jurnal, utilizatori
+        ├── sql/                   SQL files run from the MariaDB client
+        ├── index.js               routes and middleware
+        ├── db.js, jurnal.js, autentificare.js
+        ├── rute/                  statistici.js, jurnal.js, auth.js
+        └── tipuri.js, genereaza.js, spargere.js   lab-sheet scripts
 ```
 
 ## Pages
@@ -56,18 +62,30 @@ The static version (`index.html`) and the React version (`app/`) show the same c
 
 ## How to run
 
-**Static page (Lab 1):** open `index.html` with Live Server in VS Code. No build step.
+**Static page (Lab 1):** open `index.html` with Live Server in VS Code.
 
-**React app (Lab 2):**
+**Full app (Labs 5-6)** needs Docker Desktop and Node.js. Three terminals in VS Code:
 
 ```bash
+# 1. database (once; it restarts by itself afterwards)
+cd app/server
+npm install
+copy .env.example .env      # Git Bash: cp .env.example .env
+docker compose up -d
+
+# 2. API on http://localhost:3000
+cd app/server
+npm run dev
+
+# 3. interface on http://localhost:5173
 cd app
 npm install
 npm run dev
 ```
 
-Then open the address printed by Vite (usually http://localhost:5173) and press F12 → Console to see the Lab 2 results.
-Other scripts: `npm run build` (production build), `npm run lint`.
+SQL without DataGrip: `npm run db` (in `app/server`) opens the MariaDB client inside the container. Queries are typed there; the files from `server/sql/` run with `source /sql/<file>.sql`.
+
+**Lab 4 only (json-server):** `npx json-server db.json --port 3001` in `app/`.
 
 ## Lab 1: static page
 
@@ -96,18 +114,36 @@ The code is split by responsibility, and `main.jsx` only imports and prints. Res
 
 `fetchUsers` and `fetchUserById` call the public JSONPlaceholder API, check `response.ok` and throw `Error('HTTP <status>')` on failure. `loadOrase` in `main.jsx` wraps the calls in `try / catch`, reads each city from `user.address.city`, counts the names longer than 10 characters and loads user 1 separately.
 
-## Current limits
+## Lab 3: React components
 
-- `App.jsx` is still static: the cards and the form options are written by hand and do not use `destinatii.js` yet
-- the form has no submit logic
-- the API returns test users, so the cities from it are only used for the exercise
+`DestinatieCard`, `ListaDestinatii`, `Rezumat` and `FormularDestinatie`, each in its own file. The list is kept in state in `App.jsx`; the card only calls `onToggle` received through props. Cards are laid out with Grid and a visited card gets the `vizitat` class.
+
+## Lab 4: data from a server and validated forms
+
+The data comes from json-server (`db.json`, port 3001) through `src/api/destinatii.js`. `App.jsx` has the three request states (loading, error, data), the form keeps its values in one object and validates them before sending, the search filters only the displayed list, and two different empty-list messages are shown. `PanouStatistici` was the debugging exercise (seven fixes). Exercise 5 added pagination with `_page` / `_per_page` over 2000 generated destinations.
+
+## Lab 5: Express and MariaDB
+
+The backend in `app/server` replaces json-server. MariaDB runs in Docker; the API uses a `mysql2` pool and only queries with `?` parameters. Routes: `GET/POST /api/destinatii`, `PATCH /api/destinatii/:id` (404 when `affectedRows` is 0), `GET /api/destinatii/caut?oras=`, `GET /api/statistici` (COUNT and SUM in SQL), `GET /api/jurnal/raport`. Every request is written into the `jurnal` table by a middleware placed before `cors()`, so the `OPTIONS` preflights are logged too. `id` and `vizitat` are converted on the server, so the interface did not change except for `API_URL`.
+
+## Lab 6: accounts, passwords and protected routes
+
+Passwords are stored as bcrypt hashes (cost 10), login returns a JWT valid for 2 hours, and `cereToken` checks the signature on `POST`, `PATCH` and `DELETE`; reading stays public. The interface opens with a login screen (existing account, new account, visitor). The visitor sees the list, search and statistics without the form and the buttons. Refused writes show a message without breaking the page.
+
+| Route | Who can call it |
+| --- | --- |
+| `GET /api/destinatii`, `/caut`, `/api/statistici` | anyone |
+| `POST /api/auth/inregistrare`, `/autentificare` | anyone |
+| `POST`, `PATCH`, `DELETE /api/destinatii` | only with `Authorization: Bearer <token>` |
 
 ## AI usage
 
-| Tool   | Used for                                                                                                  |
-| ------ | --------------------------------------------------------------------------------------------------------- |
+| Tool   | Used for |
+| ------ | -------- |
 | Gemini | Lab 2: Vite project structure, processing functions, immutable updates, fetch with async/await and try/catch |
-| Claude | Lab 2: checking the project against the lab guides and the expected console output, README and AI log       |
+| Claude | Lab 2: checking the project against the guides, README and AI log |
+| Claude | Labs 1, 3, 4: checking against the guides; Lab 4 fixes (effect dependencies, port, statistics panel, `genereaza.js`, pagination) |
+| Claude | Labs 5 and 6: backend, authentication and interface code, commands for the lab sheets |
 
 Details per lab: see the `ai-log/` folder.
 
@@ -115,7 +151,10 @@ Details per lab: see the `ai-log/` folder.
 
 - [x] Lab 1: static page, CSS, Git and GitHub
 - [x] Lab 2: Vite project, modules, list processing, API requests
-- [ ] Lab 3: React components
+- [x] Lab 3: React components, props, state
+- [x] Lab 4: fetch, validation, search, debugging, pagination
+- [x] Lab 5: Express + MariaDB backend, request log, index
+- [x] Lab 6: bcrypt, JWT, protected routes, login screen
 
 ## Checklist - Lab 1
 
@@ -149,3 +188,22 @@ Details per lab: see the `ai-log/` folder.
 | L2-R9 | code split into modules, every message starts with `L2` | [main.jsx L1-L21](https://github.com/ralucamihai/city-explorer/blob/b789354d279996a07418f835c145f20391b363a7/app/src/main.jsx#L1-L21) | read |
 | L2-R10 | README Lab 2 section + AI log | [README.md](https://github.com/ralucamihai/city-explorer/blob/main/README.md), [ai-log/lab-02.md](https://github.com/ralucamihai/city-explorer/blob/main/ai-log/lab-02.md) | read |
 | L2-R11 | commits for Lab 2 pushed | [6c0dc61](https://github.com/ralucamihai/city-explorer/commit/6c0dc61c1fd0b2d9c5cbf0af244167824038f4a2), [1d2f925](https://github.com/ralucamihai/city-explorer/commit/1d2f925a339af7fa140637b2d38355da14635c15), [00041ed](https://github.com/ralucamihai/city-explorer/commit/00041ed6172ae30dbd028b3be665c4eba049a013), [b789354](https://github.com/ralucamihai/city-explorer/commit/b789354d279996a07418f835c145f20391b363a7) | commit history |
+
+## Checklist - Labs 3-6
+
+| ID | Requirement | Where | How to check |
+| --- | --- | --- | --- |
+| L3-R1 | card, list, summary, form as separate components | `app/src/components/` | open the app |
+| L3-R2 | list in state, toggle through `onToggle`, `key` on id | `app/src/App.jsx`, `ListaDestinatii.jsx` | click a card button |
+| L4-R1 | data from json-server, three request states | `app/src/App.jsx`, `app/src/api/destinatii.js` | stop the server, reload |
+| L4-R2 | form validation, `invalid` / `eroare-camp` classes | `FormularDestinatie.jsx` | submit an empty form |
+| L4-R3 | search + two empty-list messages | `Cautare.jsx`, `App.jsx` | search `berlin` |
+| L4-R4 | statistics panel with the seven fixes | `PanouStatistici.jsx` (Lab 4 commit), `App.css` | threshold 3: 4 / 18 / 4.5 |
+| L5-R1 | `GET /api/destinatii` with `id` text and `vizitat` boolean | `app/server/index.js` | http://localhost:3000/api/destinatii |
+| L5-R2 | `POST` validates on the server: 201 / 400 | `app/server/index.js` | curl with `"zile":"3"` |
+| L5-R3 | `PATCH` answers 404 for a missing id | `app/server/index.js` | curl `PATCH /api/destinatii/999` |
+| L5-R4 | request log + report with `?` parameter | `app/server/jurnal.js`, `rute/jurnal.js` | `/api/jurnal/raport?metoda=GET` |
+| L5-R5 | search route + index | `index.js`, `server/sql/lab5-index.sql` | `EXPLAIN` before / after |
+| L6-R1 | register stores a hash, login gives a token, same error for both failures | `app/server/rute/auth.js` | curl, `SELECT parola_hash` |
+| L6-R2 | `cereToken` verifies the signature; only writes need a token | `app/server/autentificare.js`, `index.js` | DELETE without / with a fake / with a real token |
+| L6-R3 | login screen, visitor role, session survives F5, refusal shown as text | `app/src/App.jsx`, `PaginaAutentificare.jsx`, `sesiune.js` | forge the role in the console, press Șterge |

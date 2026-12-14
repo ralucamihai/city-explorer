@@ -1,0 +1,21 @@
+{
+  "name": "city-explorer-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file=.env index.js",
+    "start": "node --env-file=.env index.js",
+    "db:up": "docker compose up -d",
+    "db:ps": "docker compose ps",
+    "db:logs": "docker compose logs mariadb",
+    "db": "docker exec -it mariadb-tw mariadb -uweb -pweb --default-character-set=utf8mb4 city_explorer"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.26.6"
+  }
+}

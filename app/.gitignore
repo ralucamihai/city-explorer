@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# date generate (lab 4, ex. 5)
+db-mare.json
+
+# secrete (lab 5, lab 6)
+.env
